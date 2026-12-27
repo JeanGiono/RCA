@@ -693,12 +693,20 @@
         </p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-amount">貸款餘額 (萬元)</label>
-            <input id="qa-amount" type="number" value="1000" min="1" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-green-500 outline-none font-medium" />
+            <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-orig-amount">原始貸款金額 (萬元)</label>
+            <input id="qa-orig-amount" type="number" value="1000" min="1" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-green-500 outline-none font-medium" />
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-years">剩餘年期 (年)</label>
-            <input id="qa-years" type="number" value="40" min="1" max="40" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-green-500 outline-none font-medium" />
+            <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-orig-months">原始總期數 (月)</label>
+            <input id="qa-orig-months" type="number" value="480" min="1" max="600" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-green-500 outline-none font-medium" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-remain-months">剩餘月期 (月)</label>
+            <input id="qa-remain-months" type="number" value="480" min="1" max="600" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-green-500 outline-none font-medium" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-past-extra">過去每月多繳本金 (元/月)</label>
+            <input id="qa-past-extra" type="number" value="0" min="0" step="100" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-green-500 outline-none font-medium" />
           </div>
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-stage">目前階段</label>
@@ -709,6 +717,24 @@
               <option value="3">第 6 年 2.150% → 2.275%</option>
               <option value="4">第 7 年起（無補貼）2.275% → 2.400%</option>
             </select>
+          </div>
+        </div>
+        <p class="text-xs text-gray-500 leading-relaxed mb-4">已償還本金自動計算：已繳期數＝原始總期數－剩餘月期，逐月以等額本息（利率以調息前利率固定不變試算）攤還，過去每月多繳金額全數直接沖抵本金，因此剩餘本金下降較快、後續利息較少；已償還本金＝原始貸款金額－目前剩餘本金。下方月繳以目前剩餘本金與剩餘月期重新攤還試算，若承貸銀行維持原月繳改為縮短年限，結果會不同。預設 1,000 萬／480 期僅為試算條件，可自行修改，非任何人的實際貸款。</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
+          <div class="bg-green-50 rounded-2xl p-4 border border-green-100">
+            <p class="text-sm text-gray-500 font-medium">已償還本金（自動計算）</p>
+            <p class="text-2xl font-extrabold text-green-700 mt-1" id="qa-repaid">—</p>
+            <p class="text-xs text-gray-500 mt-1" id="qa-repaid-detail">—</p>
+          </div>
+          <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100">
+            <p class="text-sm text-gray-500 font-medium">目前剩餘本金（自動計算）</p>
+            <p class="text-2xl font-extrabold text-gray-900 mt-1" id="qa-balance">—</p>
+            <p class="text-xs text-gray-500 mt-1" id="qa-paid-months">—</p>
+          </div>
+          <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100">
+            <p class="text-sm text-gray-500 font-medium">其中已多繳本金累計</p>
+            <p class="text-2xl font-extrabold text-gray-900 mt-1" id="qa-past-extra-total">—</p>
+            <p class="text-xs text-gray-500 mt-1">過去每月多繳 × 已繳期數（逐月沖本金）</p>
           </div>
         </div>
         <button id="qa-import" type="button" class="mb-5 px-4 py-2 text-sm font-bold rounded-lg bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 transition-all">帶入上方貸款條件（總價－頭期款，青安額度上限 1,000 萬）</button>
@@ -760,13 +786,31 @@
   <script>
     (function () {
       var QA_RATES = [[1.775, 1.900], [1.900, 2.025], [2.025, 2.150], [2.150, 2.275], [2.275, 2.400]];
-      var amountEl = document.getElementById('qa-amount');
-      var yearsEl = document.getElementById('qa-years');
+      var origAmountEl = document.getElementById('qa-orig-amount');
+      var origMonthsEl = document.getElementById('qa-orig-months');
+      var remainMonthsEl = document.getElementById('qa-remain-months');
+      var pastExtraEl = document.getElementById('qa-past-extra');
       var stageEl = document.getElementById('qa-stage');
       function fmt(n) { return 'NT$ ' + Math.round(n).toLocaleString('zh-TW'); }
       function pmt(principal, annualRate, months) {
         var r = annualRate / 100 / 12;
         return principal * r / (1 - Math.pow(1 + r, -months));
+      }
+      // 逐月重演已繳期間：等額本息月繳＋過去每月多繳（全數沖本金），回傳目前剩餘本金與拆分
+      function simulatePast(origPrincipal, origMonths, paidMonths, annualRate, pastExtraMonthly) {
+        var r = annualRate / 100 / 12;
+        var basePay = pmt(origPrincipal, annualRate, origMonths);
+        var bal = origPrincipal, normalPrincipal = 0, extraTotal = 0;
+        for (var i = 0; i < paidMonths && bal > 0.005; i++) {
+          var interest = bal * r;
+          var principalPart = Math.min(basePay - interest, bal);
+          var extraPart = Math.min(pastExtraMonthly, bal - principalPart);
+          bal -= principalPart + extraPart;
+          normalPrincipal += principalPart;
+          extraTotal += extraPart;
+        }
+        if (bal < 0.005) bal = 0;
+        return { balance: bal, repaid: origPrincipal - bal, normalPrincipal: normalPrincipal, extraTotal: extraTotal, basePay: basePay };
       }
 
       var extraEl = document.getElementById('qa-extra');
@@ -801,15 +845,31 @@
         document.getElementById('qa-off-needed').textContent = '抵銷升息所需多還：每月約 ' + fmt(Math.ceil(hi / 100) * 100) + '，即可讓總利息回到調息前水準（' + fmt(targetInt) + '）。';
       }
       function calc() {
-        var principal = Number(amountEl.value) * 10000;
-        var months = Math.round(Number(yearsEl.value) * 12);
+        var origPrincipal = Number(origAmountEl.value) * 10000;
+        var origMonths = Math.round(Number(origMonthsEl.value));
+        var months = Math.round(Number(remainMonthsEl.value));
+        var pastExtra = Math.max(0, Number(pastExtraEl.value) || 0);
         var pair = QA_RATES[Number(stageEl.value)] || QA_RATES[0];
         document.getElementById('qa-rate-before').textContent = pair[0].toFixed(3) + '%';
         document.getElementById('qa-rate-after').textContent = pair[1].toFixed(3) + '%';
-        if (!(principal > 0) || !(months > 0)) {
+        if (!(origPrincipal > 0) || !(origMonths > 0) || !(months > 0)) {
+          ['qa-pay-before','qa-pay-after','qa-diff','qa-repaid','qa-balance','qa-past-extra-total'].forEach(function (id) { document.getElementById(id).textContent = '—'; });
+          document.getElementById('qa-repaid-detail').textContent = '請填入原始貸款金額、原始總期數與剩餘月期';
+          document.getElementById('qa-paid-months').textContent = '—';
+          return;
+        }
+        var paidMonths = Math.max(0, origMonths - months);
+        var past = simulatePast(origPrincipal, origMonths, paidMonths, pair[0], pastExtra);
+        var principal = past.balance;
+        document.getElementById('qa-repaid').textContent = fmt(past.repaid);
+        document.getElementById('qa-repaid-detail').textContent = '正常攤還本金 ' + fmt(past.normalPrincipal) + ' ＋ 多繳本金 ' + fmt(past.extraTotal);
+        document.getElementById('qa-balance').textContent = fmt(principal);
+        document.getElementById('qa-paid-months').textContent = '已繳 ' + paidMonths + ' 期（原始 ' + origMonths + ' 期 － 剩餘 ' + months + ' 期）' + (months > origMonths ? '；剩餘月期大於原始總期數，已繳期數以 0 計，請檢查填寫' : '');
+        document.getElementById('qa-past-extra-total').textContent = fmt(past.extraTotal);
+        if (!(principal > 0)) {
           document.getElementById('qa-pay-before').textContent = '—';
           document.getElementById('qa-pay-after').textContent = '—';
-          document.getElementById('qa-diff').textContent = '—';
+          document.getElementById('qa-diff').textContent = '已還清';
           return;
         }
         var before = pmt(principal, pair[0], months);
@@ -819,7 +879,7 @@
         document.getElementById('qa-diff').textContent = '+ ' + fmt(after - before) + ' / 月';
         calcOffset(principal, months, pair, before, after);
       }
-      [amountEl, yearsEl, stageEl].forEach(function (el) { el.addEventListener('input', calc); });
+      [origAmountEl, origMonthsEl, remainMonthsEl, pastExtraEl, stageEl].forEach(function (el) { el.addEventListener('input', calc); });
       extraRangeEl.addEventListener('input', function () { extraEl.value = extraRangeEl.value; calc(); });
       extraEl.addEventListener('input', function () { extraRangeEl.value = Math.min(Number(extraEl.value) || 0, 30000); calc(); });
       document.getElementById('qa-import').addEventListener('click', function () {
@@ -837,9 +897,9 @@
         var downPayment = valueByLabel('自備頭期款');
         var loanTerm = valueByLabel('貸款年限');
         if (totalPrice > 0 && downPayment >= 0) {
-          amountEl.value = Math.min(Math.max(totalPrice - downPayment, 0), 1000);
+          origAmountEl.value = Math.min(Math.max(totalPrice - downPayment, 0), 1000);
         }
-        if (loanTerm > 0) yearsEl.value = loanTerm;
+        if (loanTerm > 0) { origMonthsEl.value = Math.round(loanTerm * 12); remainMonthsEl.value = Math.round(loanTerm * 12); }
         calc();
       });
       calc();
