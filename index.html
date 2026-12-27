@@ -726,6 +726,33 @@
             <p class="text-2xl font-extrabold text-red-600 mt-1" id="qa-diff">—</p>
           </div>
         </div>
+
+        <div class="mt-6 border-t border-gray-100 pt-5">
+          <h3 class="text-base font-bold text-gray-800 mb-1">多還本金抵銷試算</h3>
+          <p class="text-xs text-gray-500 leading-relaxed mb-4">計算假設：調息後利率固定不變、本息平均攤還、每月多還金額全數直接抵減本金（不含提前清償違約金與手續費），月繳維持調息後金額另加多還款，因此提早還清。預設 1,000 萬／40 年僅為試算條件，非任何人的實際貸款；結果為試算，非銀行報價。</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
+            <div class="md:col-span-2">
+              <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-extra-range">每月多還本金</label>
+              <input id="qa-extra-range" type="range" min="0" max="30000" step="100" value="1000" class="w-full" />
+              <div class="flex justify-between text-xs text-gray-400"><span>0</span><span>30,000 元</span></div>
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1" for="qa-extra">金額 (元/月)</label>
+              <input id="qa-extra" type="number" value="1000" min="0" step="100" class="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-green-500 outline-none font-medium" />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead><tr class="text-left text-gray-500 border-b border-gray-100"><th class="py-2 pr-3">情境（調息後）</th><th class="py-2 pr-3">每月支出</th><th class="py-2 pr-3">總利息</th><th class="py-2">還清時間</th></tr></thead>
+              <tbody>
+                <tr class="border-b border-gray-50"><td class="py-2 pr-3 font-medium">未多還</td><td class="py-2 pr-3" id="qa-off-pay0">—</td><td class="py-2 pr-3" id="qa-off-int0">—</td><td class="py-2" id="qa-off-time0">—</td></tr>
+                <tr><td class="py-2 pr-3 font-medium text-green-700">每月多還 <span id="qa-off-extra-label">1,000</span> 元</td><td class="py-2 pr-3" id="qa-off-pay1">—</td><td class="py-2 pr-3" id="qa-off-int1">—</td><td class="py-2" id="qa-off-time1">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-sm text-gray-700 mt-4" id="qa-off-summary">—</p>
+          <p class="text-sm font-semibold text-green-700 mt-1" id="qa-off-needed">—</p>
+        </div>
         <p class="text-xs text-gray-500 leading-relaxed mt-4">本息平均攤還試算，未含寬限期；預設 1,000 萬／40 年／撥貸未滿 3 年僅為範例。試算僅供參考，實際利率與調息日以銀行通知為準。</p>
       </div>
     </div>
@@ -740,6 +767,38 @@
       function pmt(principal, annualRate, months) {
         var r = annualRate / 100 / 12;
         return principal * r / (1 - Math.pow(1 + r, -months));
+      }
+
+      var extraEl = document.getElementById('qa-extra');
+      var extraRangeEl = document.getElementById('qa-extra-range');
+      function simulate(principal, annualRate, basePay, extra) {
+        var r = annualRate / 100 / 12, bal = principal, totalInt = 0, m = 0;
+        while (bal > 0.005 && m < 1200) {
+          var interest = bal * r; totalInt += interest;
+          var pay = Math.min(basePay + extra, bal + interest);
+          bal -= (pay - interest); m++;
+        }
+        return { totalInt: totalInt, months: m };
+      }
+      function fmtMonths(m) { return Math.floor(m / 12) + ' 年 ' + (m % 12) + ' 個月（' + m + ' 期）'; }
+      function calcOffset(principal, months, pair, before, after) {
+        var extra = Math.max(0, Number(extraEl.value) || 0);
+        var s0 = simulate(principal, pair[1], after, 0);
+        var s1 = simulate(principal, pair[1], after, extra);
+        document.getElementById('qa-off-extra-label').textContent = Math.round(extra).toLocaleString('zh-TW');
+        document.getElementById('qa-off-pay0').textContent = fmt(after) + ' / 月';
+        document.getElementById('qa-off-int0').textContent = fmt(s0.totalInt);
+        document.getElementById('qa-off-time0').textContent = fmtMonths(s0.months);
+        document.getElementById('qa-off-pay1').textContent = fmt(after + extra) + ' / 月';
+        document.getElementById('qa-off-int1').textContent = fmt(s1.totalInt);
+        document.getElementById('qa-off-time1').textContent = fmtMonths(s1.months);
+        document.getElementById('qa-off-summary').textContent = extra > 0
+          ? '每月多還 ' + fmt(extra) + '：總利息少付 ' + fmt(s0.totalInt - s1.totalInt) + '，提早 ' + (s0.months - s1.months) + ' 個月還清。'
+          : '調整每月多還金額，即時對照總利息與還清時間。';
+        var targetInt = simulate(principal, pair[0], before, 0).totalInt;
+        var lo = 0, hi = 200000;
+        for (var i = 0; i < 40; i++) { var mid = (lo + hi) / 2; if (simulate(principal, pair[1], after, mid).totalInt > targetInt) lo = mid; else hi = mid; }
+        document.getElementById('qa-off-needed').textContent = '抵銷升息所需多還：每月約 ' + fmt(Math.ceil(hi / 100) * 100) + '，即可讓總利息回到調息前水準（' + fmt(targetInt) + '）。';
       }
       function calc() {
         var principal = Number(amountEl.value) * 10000;
@@ -758,8 +817,11 @@
         document.getElementById('qa-pay-before').textContent = fmt(before);
         document.getElementById('qa-pay-after').textContent = fmt(after);
         document.getElementById('qa-diff').textContent = '+ ' + fmt(after - before) + ' / 月';
+        calcOffset(principal, months, pair, before, after);
       }
       [amountEl, yearsEl, stageEl].forEach(function (el) { el.addEventListener('input', calc); });
+      extraRangeEl.addEventListener('input', function () { extraEl.value = extraRangeEl.value; calc(); });
+      extraEl.addEventListener('input', function () { extraRangeEl.value = Math.min(Number(extraEl.value) || 0, 30000); calc(); });
       document.getElementById('qa-import').addEventListener('click', function () {
         function valueByLabel(keyword) {
           var labels = document.querySelectorAll('#root label');
